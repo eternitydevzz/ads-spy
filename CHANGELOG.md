@@ -5,7 +5,7 @@
 - Compatible con Windows 10 y 11 de 64 bits: instalar, arrancar y actualizar con doble clic.
 - Transcripción en Windows con faster-whisper.
 - Las miniaturas ligeras ya no dependen de macOS.
-- Pruebas automáticas en Windows y en Mac con cada cambio.
+- Pruebas automáticas en Windows con cada cambio.
 
 ## 1.0.0 · 2026-12-28
 

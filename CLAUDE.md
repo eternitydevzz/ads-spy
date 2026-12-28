@@ -45,4 +45,4 @@ No usan red ni créditos. En Windows, cambia `.venv/bin/python` por `.venv\Scrip
 .venv/bin/python test_classify.py
 ```
 
-`test_completo.py` usa la IA de verdad con anuncios inventados: 0 créditos, pero descarga los modelos. GitHub ejecuta las tres en Windows y en Mac con cada cambio (`.github/workflows/pruebas.yml`).
+`test_completo.py` usa la IA de verdad con anuncios inventados: 0 créditos, pero descarga los modelos. GitHub ejecuta las tres en Windows con cada cambio; en Mac, pásalas tú (`.github/workflows/pruebas.yml`).

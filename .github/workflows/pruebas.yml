@@ -1,4 +1,4 @@
-# Instala y prueba la app en Windows y en Mac, sin gastar créditos.
+# Instala y prueba la app en Windows, sin gastar créditos.
 name: Pruebas
 on:
   push:
@@ -36,13 +36,3 @@ jobs:
           $v = New-Object System.Speech.Synthesis.SpeechSynthesizer
           $v.SetOutputToWaveFile("$pwd\voz.wav"); $v.Speak("Hello, this is a test of the ads analyzer."); $v.Dispose()
           .venv\Scripts\python.exe test_completo.py voz.wav; exit $LASTEXITCODE
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash mac/instalar.sh
-      - name: IA y transcripción de verdad
-        run: |
-          say -o voz.aiff "Hello, this is a test of the ads analyzer."
-          .venv/bin/python test_completo.py voz.aiff

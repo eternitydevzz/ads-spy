@@ -139,7 +139,7 @@ data/           lo tuyo (fuera de GitHub)
 
 ## Versiones probadas
 
-Python 3.12, Flask 3.1.3 y Laya 0.3.22, en un Mac M2 con macOS 26.6 y en el Windows Server de GitHub, donde cada cambio se instala y se prueba solo. No se ha probado en un PC con Windows 10 u 11, y la transcripción solo se ha probado con una voz sintética.
+Python 3.12, Flask 3.1.3 y Laya 0.3.22, en un Mac M2 con macOS 26.6 y en el Windows Server de GitHub, donde cada cambio se instala y se prueba solo. No se ha probado en un PC con Windows 10 u 11. La transcripción se ha probado en Windows con una voz sintética; en Mac, todavía no.
 
 ## Licencia
 
