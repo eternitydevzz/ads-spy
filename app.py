@@ -29,7 +29,6 @@ DATA = HERE / "data"
 DESC = DATA / "descargas"
 TRANS = DATA / "transcripciones.json"
 PY = sys.executable
-WHISPER_MODEL = "mlx-community/whisper-small-mlx"
 app = Flask(__name__, static_folder=None)
 
 OCUPADO = ("descargando anuncios", "clasificando", "guardando")
@@ -56,7 +55,7 @@ def error_interno(e):
 def _run(cmd, fase):
     with lock:
         estado.update(fase=fase, mensaje="")
-    p = subprocess.Popen(cmd, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    p = subprocess.Popen(cmd, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONUTF8": "1"})
     for cruda in p.stdout:
         line = "".join(ch for ch in cruda.rstrip() if ch.isprintable())
         if line and "it/s" not in line and "warn" not in line.lower():
@@ -88,7 +87,7 @@ def _trabajo(query, country, pages, page_id, status, url):
     with lock:
         estado.update(fase=OCUPADO[2], mensaje="guardando en el historial")
     try:
-        save(historial.guardar(json.loads(OUT.read_text())))
+        save(historial.guardar(json.loads(OUT.read_text(encoding="utf-8"))))
         mensaje = "guardada en el historial"
     except (OSError, ValueError, KeyError) as e:
         app.logger.exception("historial")
@@ -101,7 +100,7 @@ def _trabajo(query, country, pages, page_id, status, url):
 
 def cargar_ads():
     path = DATA / "ads_raw.json"
-    return {ad["ad_archive_id"]: ad for ad in json.loads(path.read_text())["ads"]} if path.exists() else {}
+    return {ad["ad_archive_id"]: ad for ad in json.loads(path.read_text(encoding="utf-8"))["ads"]} if path.exists() else {}
 
 
 def descargar(ad_id):
@@ -138,7 +137,20 @@ def descargar(ad_id):
 
 
 def transcripciones():
-    return json.loads(TRANS.read_text()) if TRANS.exists() else {}
+    return json.loads(TRANS.read_text(encoding="utf-8")) if TRANS.exists() else {}
+
+
+def transcribir(path):
+    """Texto e idioma del video, con Whisper en este ordenador. Se importa aquí porque tarda en cargar."""
+    if sys.platform == "darwin":
+        import mlx_whisper
+
+        r = mlx_whisper.transcribe(str(path), path_or_hf_repo="mlx-community/whisper-small-mlx")
+        return (r.get("text") or "").strip(), r.get("language")
+    from faster_whisper import WhisperModel
+
+    trozos, info = WhisperModel("small", device="cpu", compute_type="int8").transcribe(str(path))
+    return "".join(t.text for t in trozos).strip(), info.language
 
 
 # ---------- rutas ----------
@@ -239,7 +251,7 @@ def api_descargar(ad_id):
     path, err = descargar(ad_id)
     if err:
         return jsonify(error=err), 400
-    ruta = path.relative_to(DESC)
+    ruta = path.relative_to(DESC).as_posix()
     return jsonify(ok=True, archivo=f"data/descargas/{ruta}", url=f"/descargas/{ruta}")
 
 
@@ -261,18 +273,15 @@ def api_transcribir(ad_id):
         if ad_id in (t := transcripciones()):  # la acabó otra petición mientras esta esperaba
             return jsonify(ok=True, texto=t[ad_id], cache=True)
         try:
-            import mlx_whisper  # importación perezosa: tarda en cargar
-
-            r = mlx_whisper.transcribe(str(path), path_or_hf_repo=WHISPER_MODEL)
+            texto, idioma = transcribir(path)
         except Exception as e:  # sin audio, sin ffmpeg o sin modelo: que se vea en la ficha
             app.logger.exception("transcripción de %s", ad_id)
             motivo = str(e).strip().splitlines() or [type(e).__name__]
             return jsonify(error=f"no se pudo transcribir (¿el video tiene sonido?): {motivo[-1][:160]}"), 500
-        texto = (r.get("text") or "").strip()
         tmp = TRANS.with_suffix(".tmp")
-        tmp.write_text(json.dumps({**transcripciones(), ad_id: texto}, ensure_ascii=False, indent=1))
+        tmp.write_text(json.dumps({**transcripciones(), ad_id: texto}, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(TRANS)
-    return jsonify(ok=True, texto=texto, idioma=r.get("language"))
+    return jsonify(ok=True, texto=texto, idioma=idioma)
 
 
 if __name__ == "__main__":

@@ -3,11 +3,11 @@
 Los enlaces de Meta caducan a los 4 días; por eso las miniaturas se guardan aquí.
 """
 import json
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
+from PIL import Image
 
 from classify import slug
 
@@ -17,16 +17,19 @@ PEQUENAS = MINIATURAS / "p"  # Meta las da a 1080x1920: 96 a la vez son 700 MB d
 
 
 def reducir(path: Path) -> None:
-    """Crea la versión ligera con sips, que viene con macOS. Si falla, la app usa la original."""
+    """Crea la versión ligera. Si falla, la app usa la original."""
     destino = PEQUENAS / path.name
     if destino.exists():
         return
     PEQUENAS.mkdir(parents=True, exist_ok=True)
-    tmp = destino.with_suffix(".tmp.jpg")
+    tmp = destino.with_suffix(".tmp")
     try:
-        subprocess.run(["sips", "-s", "format", "jpeg", "--resampleWidth", "400", str(path), "--out", str(tmp)], capture_output=True, timeout=30, check=True)
+        with Image.open(path) as im:
+            ligera = im.convert("RGB")
+        ligera.thumbnail((400, 4000))
+        ligera.save(tmp, "JPEG", quality=80)
         tmp.replace(destino)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, Image.DecompressionBombError):
         tmp.unlink(missing_ok=True)
 
 
@@ -56,7 +59,7 @@ def guardar(d: dict) -> dict:
         d = {**d, "ads": list(hilos.map(_miniatura, d["ads"]))}
     path = DIR / f'{d["fetched_at"]}-{slug(d["query"])}.json'
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, ensure_ascii=False))
+    tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
     return d
 
@@ -65,7 +68,7 @@ def _todas():
     # El id empieza por la fecha en segundos: ordenar por nombre es ordenar por fecha.
     for path in sorted(DIR.glob("*.json"), reverse=True):
         try:
-            yield path.stem, json.loads(path.read_text())
+            yield path.stem, json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
             continue  # un archivo dañado no debe esconder el resto
 

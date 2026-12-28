@@ -1,6 +1,5 @@
 """Prueba del servidor y la descarga, sin red ni créditos. Uso: .venv/bin/python test_app.py"""
 import json
-import sys
 import tempfile
 import types
 from pathlib import Path
@@ -14,7 +13,7 @@ tmp = Path(tempfile.mkdtemp())
 app.DATA, app.DESC, app.TRANS = tmp, tmp / "descargas", tmp / "transcripciones.json"
 app.historial.DIR, app.historial.MINIATURAS, app.historial.PEQUENAS = tmp / "historial", tmp / "historial" / "miniaturas", tmp / "historial" / "miniaturas" / "p"
 ANUNCIOS = [{"ad_archive_id": i, "snapshot": {"page_name": "Vilma Nuñez", "videos": [{"video_hd_url": "http://x/v"}]}} for i in ("1", "2")]
-(tmp / "ads_raw.json").write_text(json.dumps({"ads": ANUNCIOS}))
+(tmp / "ads_raw.json").write_text(json.dumps({"ads": ANUNCIOS}), encoding="utf-8")
 app.app.logger.disabled = True
 cl = app.app.test_client()
 
@@ -57,10 +56,10 @@ def sin_audio(*a, **k):
     raise RuntimeError("Failed to load audio: no stream")
 
 
-sys.modules["mlx_whisper"] = types.SimpleNamespace(transcribe=sin_audio)
+app.transcribir = sin_audio
 r = cl.post("/api/transcribir/2")
 assert r.status_code == 500 and "no stream" in r.get_json()["error"]
-sys.modules["mlx_whisper"].transcribe = lambda *a, **k: {"text": " texto ", "language": "es"}
+app.transcribir = lambda path: ("texto", "es")
 assert cl.post("/api/transcribir/2").get_json()["texto"] == "texto"
 assert app.transcripciones() == {"viejo": "hola", "2": "texto"}
 assert cl.post("/api/transcribir/2").get_json()["cache"]
@@ -82,10 +81,10 @@ assert cl.get("/api/estado").get_json()["query"] == "ia"
 app.threading.Thread = hilo_real
 
 # Si un paso falla, se dice cuál y por qué, y se puede volver a buscar.
-app.PY = "/bin/ls"  # sale con error sin tocar la red
+app.HERE = tmp  # ahí no está fetch_ads.py: falla sin tocar la red
 app.trabajo("x", "US", 1, None, "ACTIVE", "")
 assert app.estado["fase"] == "error" and app.estado["mensaje"].startswith("falló la descarga: ") and len(app.estado["mensaje"]) > 25
-app.PY = sys.executable
+app.HERE = Path(app.__file__).parent
 
 # Historial: guarda la miniatura, sobrevive a un enlace caducado y permite descargar un anuncio antiguo.
 def imagen(url, **k):

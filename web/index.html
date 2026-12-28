@@ -530,7 +530,7 @@ async function api(url, opts){
     const d = await r.json().catch(() => null);
     if (!d) return {error: `el servidor respondió ${r.status} sin datos: mira la ventana donde corre app.py`};
     return d;
-  } catch (e) { return {error: 'no hay conexión con el servidor: arranca .venv/bin/python app.py'}; }
+  } catch (e) { return {error: 'no hay conexión con el servidor: la app está apagada, vuelve a encenderla'}; }
 }
 
 /* ---------- modal ---------- */

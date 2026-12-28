@@ -1,0 +1,48 @@
+# Instala y prueba la app en Windows y en Mac, sin gastar créditos.
+name: Pruebas
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PORT: "8790"
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar
+        run: cmd /c "windows\instalar.cmd < nul"; exit $LASTEXITCODE
+      - name: Repetir la instalación
+        run: cmd /c "windows\instalar.cmd < nul"; exit $LASTEXITCODE
+      - name: Arrancar y abrir la pantalla
+        run: |
+          $p = Start-Process powershell "-ExecutionPolicy Bypass -File windows\arrancar.ps1" -PassThru
+          for ($i = 0; $i -lt 30; $i++) { try { $r = Invoke-WebRequest "http://127.0.0.1:8790/" -UseBasicParsing; break } catch { Start-Sleep 1 } }
+          if ($r.StatusCode -ne 200) { exit 1 }
+          Start-Process "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" "--headless --disable-gpu --user-data-dir=$env:TEMP\edge --window-size=1280,720 --virtual-time-budget=6000 --screenshot=$pwd\pantalla.png http://localhost:8790/?intro=0" -Wait
+          Stop-Process $p
+          if (-not (Test-Path pantalla.png)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: pantalla-windows, path: pantalla.png }
+      - name: IA y transcripción de verdad
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $v = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $v.SetOutputToWaveFile("$pwd\voz.wav"); $v.Speak("Hello, this is a test of the ads analyzer."); $v.Dispose()
+          .venv\Scripts\python.exe test_completo.py voz.wav; exit $LASTEXITCODE
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mac/instalar.sh
+      - name: IA y transcripción de verdad
+        run: |
+          say -o voz.aiff "Hello, this is a test of the ads analyzer."
+          .venv/bin/python test_completo.py voz.aiff

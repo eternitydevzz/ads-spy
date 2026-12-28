@@ -292,12 +292,12 @@ def build_output(raw, unicos, all_rows, dt, n_preguntas):
 def save(out):
     OUT.parent.mkdir(exist_ok=True)
     tmp = OUT.with_suffix(".tmp")
-    tmp.write_text(json.dumps(out, ensure_ascii=False))
+    tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     tmp.replace(OUT)
 
 
 def main():
-    raw = json.loads(RAW.read_text())
+    raw = json.loads(RAW.read_text(encoding="utf-8"))
     grupos = agrupar_repetidos(raw["ads"])
     print(f"{len(raw['ads'])} anuncios, {len(grupos)} distintos por texto y video", flush=True)
     patron = patron_nicho(raw["query"]) if raw["modo"] == "nicho" else None

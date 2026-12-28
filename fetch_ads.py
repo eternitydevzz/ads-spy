@@ -21,7 +21,7 @@ from classify import media_de, texto_completo
 
 ENV = Path.home() / ".config/last30days/.env"
 if ENV.exists():
-    for line in ENV.read_text().splitlines():
+    for line in ENV.read_text(encoding="utf-8-sig").splitlines():
         if "=" in line and not line.startswith("#"):
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"'))
@@ -161,6 +161,6 @@ if __name__ == "__main__":
     tmp.write_text(json.dumps(
         {"query": a.query, "country": a.country, "estado": a.status, "url": a.url, "modo": modo, "fetched_at": int(time.time()), "ads": marcar_creativos(ads)},
         ensure_ascii=False,
-    ))
+    ), encoding="utf-8")
     tmp.replace(OUT)
     print(f"{len(ads)} anuncios guardados")
