@@ -4,3 +4,4 @@ pillow==13.0.0
 laya==0.3.22
 mlx-whisper==0.4.3; sys_platform == "darwin"
 faster-whisper==1.2.1; sys_platform == "win32"
+av==17.1.0; sys_platform == "win32"  # faster-whisper 1.2.1 falla con la 19

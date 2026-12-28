@@ -10,12 +10,14 @@
 **Descubre qué anuncios funcionan en tu nicho y por qué, en un par de minutos.**
 
 ![Mac](https://img.shields.io/badge/Mac-chip%20Apple-000000?logo=apple&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)
+[![Pruebas](https://github.com/eternitydevzz/ads-spy/actions/workflows/pruebas.yml/badge.svg?branch=main)](https://github.com/eternitydevzz/ads-spy/actions/workflows/pruebas.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-1f6bff?logo=python&logoColor=white)
 ![IA local](https://img.shields.io/badge/IA-local%20%C2%B7%20%240-1f6bff)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-04194b)](LICENSE)
 
 Busca en la biblioteca de anuncios de Meta, separa los videos distintos y etiqueta cada anuncio
-con una IA que corre en tu Mac: gancho, formato, oferta, llamada a la acción y nivel de consciencia.
+con una IA que corre en tu ordenador: gancho, formato, oferta, llamada a la acción y nivel de consciencia.
 
 <img src="docs/img/biblioteca.jpg" alt="Biblioteca de 72 anuncios del nicho «curso ia», con el desmonte de uno de ellos y los patrones de gancho, formato y oferta" width="100%">
 
@@ -33,7 +35,7 @@ con una IA que corre en tu Mac: gancho, formato, oferta, llamada a la acción y 
 - 🎯 **Enseña a dónde lleva cada anuncio** con el botón «Ver CTA».
 - ⏱️ **Filtra** por activos o inactivos y por tiempo en marcha: más de 1, 3 o 6 meses.
 - 🗂️ **Guarda cada búsqueda** en un historial que se vuelve a abrir sin gastar créditos.
-- ⬇️ **Descarga** el video o la imagen, y puede transcribir la voz en tu Mac.
+- ⬇️ **Descarga** el video o la imagen, y puede transcribir la voz en tu ordenador.
 
 ## Cómo se ve
 
@@ -58,22 +60,19 @@ con una IA que corre en tu Mac: gancho, formato, oferta, llamada a la acción y 
 
 ## Empezar
 
-Necesitas un Mac con chip Apple, [Homebrew](https://brew.sh) y una clave de [ScrapeCreators](https://scrapecreators.com).
+Necesitas una clave de [ScrapeCreators](https://scrapecreators.com) y uno de estos ordenadores:
+
+| | 🍎 Mac con chip Apple | 🪟 Windows 10 u 11 de 64 bits |
+|---|---|---|
+| **Antes** | [Homebrew](https://brew.sh) | [Git for Windows](https://git-scm.com/downloads/win) |
+| **Instalar** | `bash mac/instalar.sh` | doble clic en `windows\instalar.cmd` |
+| **Abrir la app** | `bash mac/arrancar.sh` | doble clic en `windows\arrancar.cmd` |
+| **Actualizar** | `bash mac/actualizar.sh` | doble clic en `windows\actualizar.cmd` |
+
+Primero descarga el proyecto:
 
 ```bash
 git clone https://github.com/eternitydevzz/ads-spy.git
-```
-
-```bash
-cd ads-spy
-```
-
-```bash
-bash mac/instalar.sh
-```
-
-```bash
-bash mac/arrancar.sh
 ```
 
 **Lo más fácil:** abre Claude Code en la carpeta y dile *«instálame esto»*. La guía completa está en [INSTALAR.md](INSTALAR.md).
@@ -123,7 +122,8 @@ fetch_ads.py    descarga los anuncios (gasta créditos)
 classify.py     junta los repetidos, etiqueta y puntúa
 historial.py    guarda las búsquedas y sus miniaturas
 web/            la pantalla
-mac/            instalar, arrancar y actualizar
+mac/            instalar, arrancar y actualizar en Mac
+windows/        lo mismo en Windows
 test_*.py       pruebas sin red ni créditos
 data/           lo tuyo (fuera de GitHub)
 ```
@@ -132,20 +132,14 @@ data/           lo tuyo (fuera de GitHub)
 
 ## Lo que no hace
 
-- No funciona en Windows ni en un Mac con Intel.
+- No funciona en un Mac con Intel ni en un Windows con procesador ARM.
 - No dice cuánto gasta o vende un anuncio: Meta no publica ese dato. El tiempo activo es solo una pista.
 - La IA se equivoca a veces. Las etiquetas «prueba real» y «material gratis» salen más de la cuenta.
 - Los videos no se guardan solos y sus enlaces caducan a los pocos días: descarga los que quieras conservar.
 
-## Actualizar
-
-```bash
-bash mac/actualizar.sh
-```
-
 ## Versiones probadas
 
-Mac M2 con macOS 26.6, Python 3.12.14, Flask 3.1.3 y Laya 0.3.22. La transcripción (mlx-whisper 0.4.3) no se ha probado todavía con un video real.
+Python 3.12, Flask 3.1.3 y Laya 0.3.22, en un Mac M2 con macOS 26.6 y en el Windows Server de GitHub, donde cada cambio se instala y se prueba solo. No se ha probado en un PC con Windows 10 u 11, y la transcripción solo se ha probado con una voz sintética.
 
 ## Licencia
 
