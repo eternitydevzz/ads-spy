@@ -11,6 +11,8 @@ import fetch_ads
 
 tmp = Path(tempfile.mkdtemp())
 app.DATA, app.DESC, app.TRANS = tmp, tmp / "descargas", tmp / "transcripciones.json"
+app.AJUSTES, app.DESCARGAS = tmp / "ajustes.json", tmp / "Downloads"
+app.DESCARGAS.mkdir()
 app.historial.DIR, app.historial.MINIATURAS, app.historial.PEQUENAS = tmp / "historial", tmp / "historial" / "miniaturas", tmp / "historial" / "miniaturas" / "p"
 ANUNCIOS = [{"ad_archive_id": i, "snapshot": {"page_name": "Vilma Nuñez", "videos": [{"video_hd_url": "http://x/v"}]}} for i in ("1", "2")]
 (tmp / "ads_raw.json").write_text(json.dumps({"ads": ANUNCIOS}), encoding="utf-8")
@@ -43,9 +45,27 @@ assert r.status_code == 400 and "cortó" in r.get_json()["error"]
 assert not [f for f in app.DESC.rglob("*") if f.is_file()]
 app.requests.get = lambda *a, **k: Respuesta(False)
 r = cl.post("/api/descargar/1").get_json()
-assert (r["url"], r["archivo"]) == ("/descargas/vilma-nunez/1.mp4", "data/descargas/vilma-nunez/1.mp4")
+assert (r["url"], r["archivo"]) == ("/descargas/vilma-nunez/1.mp4", f"Descargas{app.os.sep}vilma-nunez-1.mp4")
+assert (app.DESCARGAS / "vilma-nunez-1.mp4").read_bytes() == b"video"
 app.requests.get = None
 assert cl.post("/api/descargar/1").get_json()["ok"]
+
+# Abrir y elegir carpeta: cancelar no cambia nada, y una carpeta borrada se avisa.
+abiertos, elegir_real = [], app.elegir_carpeta
+app.abrir = abiertos.append
+assert cl.post("/api/abrir/1").get_json()["ok"] and abiertos == [app.DESCARGAS / "vilma-nunez-1.mp4"]
+assert cl.post("/api/abrir/2").status_code == cl.post("/api/abrir/*").status_code == 404
+app.elegir_carpeta = lambda: None
+assert cl.post("/api/carpeta").get_json() == {"carpeta": "Descargas", "cambiada": False}
+otra = tmp / "Año nuevo"
+app.elegir_carpeta = lambda: str(otra)
+assert cl.post("/api/carpeta").get_json()["cambiada"] and cl.get("/api/carpeta").get_json()["carpeta"] == str(otra)
+r = cl.post("/api/descargar/1")
+assert r.status_code == 400 and "elige otra carpeta" in r.get_json()["error"]
+otra.mkdir()
+assert cl.post("/api/descargar/1").get_json()["ok"] and [f.name for f in otra.iterdir()] == ["vilma-nunez-1.mp4"]
+app.AJUSTES.unlink()
+app.elegir_carpeta = elegir_real
 
 # Transcribir: el fallo llega como mensaje, y un acierto no borra las anteriores.
 app.requests.get = lambda *a, **k: Respuesta(False)

@@ -84,6 +84,7 @@ assert [a["anunciante"] for a in d["ads"]] == [n for n, _ in TEXTOS] and "🚀" 
 assert d["ads"][0]["labels"]["llamada"] == "comentar" and d["ads"][1]["labels"]["oferta"] == "precio_explicito"
 assert cl.get("/miniaturas/1.jpg").data == foto.getvalue()
 assert Image.open(io.BytesIO(cl.get("/miniaturas/p/1.jpg").data)).width == 400
+app.DESCARGAS = app.DATA  # para no dejar nada en la carpeta Descargas de verdad
 r = cl.post("/api/descargar/1").get_json()
 assert r.get("url") == "/descargas/academia-nandu/1.mp4" and cl.get(r["url"]).data == VOZ, r
 if VOZ:

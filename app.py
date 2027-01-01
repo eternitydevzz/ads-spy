@@ -5,11 +5,14 @@ Uso: .venv/bin/python app.py   →  http://localhost:8766   (otro puerto: PORT=9
   POST /api/buscar  {modo, query, page_id, country, pages, status, url}   (modo: nicho, cuenta o url)
   GET  /api/estado                    progreso del trabajo
   GET  /api/historial[/<id>]          búsquedas guardadas, o una entera (0 créditos)
-  POST /api/descargar/<id>            guarda el video/imagen en data/descargas/<anunciante>/
+  POST /api/descargar/<id>            guarda el video/imagen en tu carpeta (Descargas si no eliges otra)
+  POST /api/abrir/<id>                abre el archivo ya guardado
+  GET  /api/carpeta                   dónde se guardan; con POST abre la ventana para elegir otra
   POST /api/transcribir/<id>          descarga si hace falta y transcribe con Whisper local
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -28,6 +31,8 @@ WEB = HERE / "web"
 DATA = HERE / "data"
 DESC = DATA / "descargas"
 TRANS = DATA / "transcripciones.json"
+AJUSTES = DATA / "ajustes.json"
+DESCARGAS = Path.home() / "Downloads"  # en español se ve como «Descargas», pero en el disco se llama así
 PY = sys.executable
 app = Flask(__name__, static_folder=None)
 
@@ -134,6 +139,55 @@ def descargar(ad_id):
         finally:
             tmp.unlink(missing_ok=True)
     return path, None
+
+
+def carpeta():
+    try:
+        return Path(json.loads(AJUSTES.read_text(encoding="utf-8"))["carpeta"])
+    except (OSError, ValueError, KeyError):
+        return DESCARGAS
+
+
+def nombre_carpeta():
+    return "Descargas" if carpeta() == DESCARGAS else str(carpeta())
+
+
+def guardar_copia(path):
+    """Copia a la carpeta elegida. La de data/ se queda: la usan el reproductor y la transcripción."""
+    destino = carpeta() / f"{path.parent.name}-{path.name}"
+    if not destino.exists():
+        tmp = destino.with_name(destino.name + ".parte")
+        try:
+            shutil.copyfile(path, tmp)
+            tmp.replace(destino)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return destino
+
+
+def elegir_carpeta():
+    """Ventana del sistema para elegir carpeta; None si se cancela."""
+    actual = str(carpeta() if carpeta().is_dir() else Path.home())
+    if sys.platform == "darwin":
+        guion = ("on run argv", "activate", 'POSIX path of (choose folder with prompt "¿Dónde guardo los anuncios?" default location (POSIX file (item 1 of argv)))', "end run")
+        cmd = ["osascript", *(x for linea in guion for x in ("-e", linea)), actual]
+    else:
+        cmd = ["powershell", "-NoProfile", "-STA", "-Command",
+               "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; "
+               "$d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.SelectedPath=$env:CARPETA; "
+               "$v=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; "
+               "if($d.ShowDialog($v) -eq 'OK'){$d.SelectedPath}"]
+    r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", env={**os.environ, "CARPETA": actual})
+    if r.returncode and "-128" not in r.stderr:  # -128: el usuario pulsó Cancelar
+        raise OSError(r.stderr.strip() or "no se abrió la ventana")
+    return r.stdout.strip() or None
+
+
+def abrir(path):
+    if sys.platform == "win32":
+        os.startfile(path)
+    else:
+        subprocess.run(["open", str(path)], check=True)
 
 
 def transcripciones():
@@ -251,8 +305,39 @@ def api_descargar(ad_id):
     path, err = descargar(ad_id)
     if err:
         return jsonify(error=err), 400
-    ruta = path.relative_to(DESC).as_posix()
-    return jsonify(ok=True, archivo=f"data/descargas/{ruta}", url=f"/descargas/{ruta}")
+    try:
+        destino = guardar_copia(path)
+    except OSError as e:
+        return jsonify(error=f"no se pudo guardar en {nombre_carpeta()} ({e.strerror or e}): elige otra carpeta"), 400
+    return jsonify(ok=True, archivo=f"{nombre_carpeta()}{os.sep}{destino.name}", url=f"/descargas/{path.relative_to(DESC).as_posix()}")
+
+
+@app.post("/api/abrir/<ad_id>")
+def api_abrir(ad_id):
+    path = next((p for ext in ("mp4", "jpg") for p in carpeta().glob(f"*-{ad_id}.{ext}")), None) if ad_id.isdigit() else None
+    if not path:
+        return jsonify(error="ese archivo ya no está en la carpeta: pulsa Descargar"), 404
+    try:
+        abrir(path)
+    except (OSError, subprocess.CalledProcessError):
+        return jsonify(error=f"no se pudo abrir {path.name}"), 500
+    return jsonify(ok=True)
+
+
+@app.get("/api/carpeta")
+def api_carpeta():
+    return jsonify(carpeta=nombre_carpeta())
+
+
+@app.post("/api/carpeta")
+def api_elegir_carpeta():
+    try:
+        nueva = elegir_carpeta()
+    except OSError as e:
+        return jsonify(error=f"no se pudo elegir la carpeta: {e}"), 500
+    if nueva:
+        AJUSTES.write_text(json.dumps({"carpeta": str(Path(nueva))}, ensure_ascii=False), encoding="utf-8")
+    return jsonify(carpeta=nombre_carpeta(), cambiada=bool(nueva))
 
 
 @app.get("/api/transcripciones")

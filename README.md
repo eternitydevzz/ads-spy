@@ -35,7 +35,7 @@ con una IA que corre en tu ordenador: gancho, formato, oferta, llamada a la acci
 - 🎯 **Enseña a dónde lleva cada anuncio** con el botón «Ver CTA».
 - ⏱️ **Filtra** por activos o inactivos y por tiempo en marcha: más de 1, 3 o 6 meses.
 - 🗂️ **Guarda cada búsqueda** en un historial que se vuelve a abrir sin gastar créditos.
-- ⬇️ **Descarga** el video o la imagen, y puede transcribir la voz en tu ordenador.
+- ⬇️ **Descarga** el video o la imagen en Descargas o en la carpeta que elijas, y puede transcribir la voz en tu ordenador.
 
 ## Cómo se ve
 
@@ -112,6 +112,7 @@ Buscar una cuenta por su nombre cuesta 1 crédito más. Abrir el historial no cu
 ## Tus datos
 
 Las búsquedas, miniaturas, videos y transcripciones se quedan en `data/`, y tu clave en `~/.config/last30days/.env`.
+Lo que descargas se copia también en tu carpeta Descargas, o en la que elijas.
 Nada de eso se sube a GitHub. Cada persona usa su propia clave.
 
 ## Estructura

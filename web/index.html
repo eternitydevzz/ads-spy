@@ -366,7 +366,9 @@
           <button class="btn ghost sm" id="m-down">⬇ Descargar</button>
           <button class="btn ghost sm" id="m-trans">Transcribir</button>
           <span class="msg" id="m-msg"></span>
+          <button class="btn sm" id="m-abrir" hidden>Abrir</button>
         </div>
+        <div class="acts"><span class="msg">Se guarda en: <b id="m-carpeta">Descargas</b></span><button class="btn ghost sm" id="m-cambiar">Cambiar carpeta</button></div>
         <div class="destino" id="m-cta-box">
           <span class="l" id="cta-boton"></span>
           <div class="dom" id="cta-dom"></div>
@@ -552,7 +554,7 @@ function openModal(ad){
   if (data.modo === 'nicho' && ad.relevante != null) tags.push(`<span class="tag">del nicho <b>${Math.round(ad.relevante*100)}%</b></span>`);
   if (ad.copias?.length) tags.push(`<span class="tag">repetidos ${ad.copias.map((c, i) => `<a href="${esc(c.url || '#')}" target="_blank" style="color:var(--acc-txt)">${i + 1}</a>`).join(' ')}</span>`);
   $('#m-tags').innerHTML = tags.join('');
-  $('#m-open').href = ad.url || '#'; $('#m-msg').textContent = '';
+  $('#m-open').href = ad.url || '#'; $('#m-msg').textContent = ''; $('#m-abrir').hidden = true;
   $('#m-down').disabled = !ad.video && !ad.thumb; $('#m-trans').disabled = !ad.video;
   pintarCta(ad); pintarTranscripcion(ad);
 }
@@ -583,14 +585,26 @@ $('#mx').onclick = closeModal; $('#modal').onclick = e => { if (e.target === $('
 // La respuesta puede llegar con otra ficha abierta: se guarda en su anuncio y solo se pinta si sigue a la vista.
 $('#m-down').onclick = async () => {
   const ad = currentAd;
-  $('#m-msg').textContent = 'descargando…'; $('#m-down').disabled = true;
+  $('#m-msg').textContent = 'descargando…'; $('#m-down').disabled = true; $('#m-abrir').hidden = true;
   const r = await api('/api/descargar/' + ad.id, {method:'POST'});
   if (currentAd !== ad) return;
-  $('#m-down').disabled = false; $('#m-msg').textContent = r.error || 'guardado en ' + r.archivo;
+  $('#m-down').disabled = false; $('#m-msg').textContent = r.error || 'guardado en ' + r.archivo; $('#m-abrir').hidden = !!r.error;
   if (!r.error && ad.video && !$('#media video')) ponerVideo(ad, r.url);
 };
+$('#m-abrir').onclick = async () => {
+  const ad = currentAd, r = await api('/api/abrir/' + ad.id, {method:'POST'});
+  if (r.error && currentAd === ad) $('#m-msg').textContent = r.error;
+};
+$('#m-cambiar').onclick = async () => {
+  $('#m-cambiar').disabled = true;
+  const r = await api('/api/carpeta', {method:'POST'});
+  $('#m-cambiar').disabled = false;
+  if (r.error){ $('#m-msg').textContent = r.error; return; }
+  $('#m-carpeta').textContent = r.carpeta;
+  if (r.cambiada){ $('#m-msg').textContent = ''; $('#m-abrir').hidden = true; }
+};
 $('#m-trans').onclick = async () => {
-  const ad = currentAd;
+  const ad = currentAd; $('#m-abrir').hidden = true;
   $('#m-msg').textContent = 'transcribiendo con Whisper (la primera vez descarga el modelo, casi 490 MB)…'; $('#m-trans').disabled = true;
   const r = await api('/api/transcribir/' + ad.id, {method:'POST'});
   if (!r.error) transcripts[ad.id] = r.texto;
@@ -786,6 +800,7 @@ addEventListener('keydown', e => {
 /* ---------- arranque ---------- */
 (async () => {
   const t = await api('/api/transcripciones'); if (!t.error) transcripts = t;
+  const c = await api('/api/carpeta'); if (!c.error) $('#m-carpeta').textContent = c.carpeta;
   const st = await api('/api/estado');
   const d = await api('results.json?' + Date.now());
   if (d.ads?.length) pintarBusqueda(d, 'listo'); else data = {labels:{}, ads:[]};
