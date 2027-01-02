@@ -81,10 +81,10 @@ def unir(nueva: dict, vieja: dict) -> dict:
 
 
 def guardar(d: dict, recarga: int | None = None) -> dict:
-    """Guarda la búsqueda y la devuelve con las miniaturas locales. Con `recarga` (la fecha de una guardada), la actualiza."""
-    vieja = next(((DIR / f"{id_}.json", v) for id_, v in _todas() if v["fetched_at"] == recarga and v["query"] == d["query"]), None) if recarga else None
+    """Guarda la búsqueda y la devuelve con las miniaturas locales. Con `recarga` (la fecha original de una guardada), la actualiza."""
+    vieja = next(((DIR / f"{id_}.json", v) for id_, v in _todas() if v.get("creada", v["fetched_at"]) == recarga and v["query"] == d["query"]), None) if recarga else None
     if vieja:
-        d = unir(d, vieja[1])
+        d = {**unir(d, vieja[1]), "creada": recarga}  # no cambia al recargar: otra pestaña la sigue reconociendo
     MINIATURAS.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(8) as hilos:
         d = {**d, "ads": list(hilos.map(_miniatura, d["ads"]))}

@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.2.1 · 2027-01-02
+
+- Arreglado: recargar la misma búsqueda desde dos pestañas creaba una repetida en el historial.
+
 ## 1.2.0 · 2027-01-02
 
 - Los anuncios se guardan en tu carpeta Descargas, con el nombre del anunciante delante.

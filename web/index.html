@@ -679,7 +679,7 @@ $('#go3').onclick = () => buscar({modo:'url', query: $('#qu').value.trim(), url:
 $('#qu').onkeydown = e => { if (e.key === 'Enter') $('#go3').click(); };
 $('#new').onclick = () => show('s0');
 $('#recargar').onclick = async () => {
-  const body = {modo: data.modo, query: data.query, url: data.url, page_id: data.page_id, ad_id: ads[0]?.id, country: data.country, status: data.estado, pages: paginas(data), recarga: data.fetched_at};
+  const body = {modo: data.modo, query: data.query, url: data.url, page_id: data.page_id, ad_id: ads[0]?.id, country: data.country, status: data.estado, pages: paginas(data), recarga: data.creada || data.fetched_at};
   $('#recargar').disabled = true; $('#msg').textContent = '';
   const r = await api('/api/buscar', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
   $('#recargar').disabled = false;

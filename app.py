@@ -278,7 +278,7 @@ def buscar():
         return jsonify(error="el número de páginas no es válido"), 400
     if country != "ALL" and not (len(country) == 2 and country.isalpha()):
         return jsonify(error="el país no es válido"), 400
-    recarga = d.get("recarga") if isinstance(d.get("recarga"), int) else None  # fecha de la búsqueda guardada que se actualiza
+    recarga = d.get("recarga") if isinstance(d.get("recarga"), int) else None  # fecha original de la búsqueda guardada que se actualiza
     status = str(d.get("status") or "ACTIVE").upper()
     if status not in ("ACTIVE", "INACTIVE", "ALL"):
         return jsonify(error="el estado no es válido"), 400

@@ -189,6 +189,13 @@ assert [(a["id"], a["score"], a["grupo"], a.get("no_salio")) for a in r["ads"]] 
 assert r["top10"] == ["b", "a", "e"] and r["analizados"] == r["unicos"] == 4 == r["total_biblioteca"]
 assert json.loads(classify.OUT.read_text(encoding="utf-8"))["ads"] == r["ads"]
 
+# Otra pestaña que aún tiene abierta la versión anterior también actualiza la misma, sin crear una repetida.
+for fecha in (700, 800):
+    classify.OUT.write_text(json.dumps(resultado(fecha, anuncio("a", .8, 0, "uno"))), encoding="utf-8")
+    app.trabajo("recarga", "MX", 1, None, "ACTIVE", "", 500)
+    assert sorted(f.name for f in app.historial.DIR.glob("*-recarga.json")) == ["501-recarga.json", f"{fecha}-recarga.json"]
+assert {a["id"] for a in cl.get("/api/historial/800-recarga").get_json()["ads"]} == {"a", "e", "b", "d"}
+
 # URL: se limpia y solo casa con esa dirección o con páginas dentro de ella.
 assert fetch_ads.limpia_url(" https://www.Pagina.com/Registro/?utm=1 ") == "pagina.com/registro"
 assert [fetch_ads.limpia_url(u) for u in ("hola", "", "javascript:alert(1)", "http://[x")] == [""] * 4
