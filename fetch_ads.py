@@ -99,6 +99,11 @@ def buscar_cuentas(query: str) -> list[dict]:
     ]
 
 
+def ver_anuncio(ad_id: str) -> dict:
+    """Un solo anuncio, con enlaces recién sacados de Meta (1 crédito)."""
+    return get("ad", id=ad_id)
+
+
 def fetch(query: str, country: str, pages: int, page_id: str | None = None, status: str = "ACTIVE") -> list[dict]:
     seen: dict[str, dict] = {}
     cursor = None
@@ -159,7 +164,7 @@ if __name__ == "__main__":
     modo = "cuenta" if a.page_id else "url" if a.url else "nicho"
     tmp = OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps(
-        {"query": a.query, "country": a.country, "estado": a.status, "url": a.url, "modo": modo, "fetched_at": int(time.time()), "ads": marcar_creativos(ads)},
+        {"query": a.query, "country": a.country, "estado": a.status, "url": a.url, "modo": modo, "page_id": a.page_id, "pages": a.pages, "fetched_at": int(time.time()), "ads": marcar_creativos(ads)},
         ensure_ascii=False,
     ), encoding="utf-8")
     tmp.replace(OUT)

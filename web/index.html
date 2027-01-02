@@ -272,6 +272,7 @@
       <div class="hright">
         <button class="btn ghost sm" id="new">← Nueva búsqueda</button>
         <button class="btn ghost sm historial">Historial</button>
+        <button class="btn ghost sm" id="recargar" title="Repite esta búsqueda y la actualiza en el historial. Los anuncios que ya no salgan se conservan.">↻ Recargar</button>
         <button class="btn sm" id="to2">Ver top 10</button>
         <div class="theme" role="group" aria-label="Modo de color"><button data-t="dark">Dark</button><button data-t="light">Light</button></div>
         <div class="status" id="status"><i></i><span id="status-text">listo</span></div>
@@ -281,6 +282,8 @@
       <label class="chk"><input type="checkbox" id="todos"> mostrar también los que no son del nicho (<span id="n-irr">0</span>)</label>
       <select id="f-estado" aria-label="Estado del anuncio"></select>
       <select id="f-tiempo" aria-label="Tiempo activo"></select>
+      <select id="f-tipo" aria-label="Tipo de anuncio"></select>
+      <button class="btn ghost sm" id="f-recientes" aria-pressed="false">Más recientes</button>
       <span class="msg" id="msg"></span>
     </div>
     <div class="kpis">
@@ -363,6 +366,7 @@
         <div class="acts">
           <button class="btn sm" id="m-cta" aria-expanded="false" aria-controls="m-cta-box">Ver CTA</button>
           <a class="btn ghost sm" id="m-open" target="_blank">Abrir en Meta ↗</a>
+          <button class="btn ghost sm" id="m-recargar" title="Pide a Meta un enlace nuevo para este anuncio">↻ Recargar · 1 crédito</button>
           <button class="btn ghost sm" id="m-down">⬇ Descargar</button>
           <button class="btn ghost sm" id="m-trans">Transcribir</button>
           <span class="msg" id="m-msg"></span>
@@ -428,9 +432,11 @@ function thumbEl(ad, cls, grande){
   return d;
 }
 
-let data = null, ads = [], counts = {}, rendered = 0, timer = null, paused = false, filter = null, fEstado = '', fTiempo = '', seguimiento = 0, tecleo = null, transcripts = {};
+let data = null, ads = [], counts = {}, rendered = 0, timer = null, paused = false, filter = null, fEstado = '', fTiempo = '', fTipo = '', recientes = false, seguimiento = 0, tecleo = null, transcripts = {};
 
 /* ---------- pantalla 1 ---------- */
+// Las búsquedas antiguas no apuntaron las páginas: se calculan por los anuncios que trajeron.
+const paginas = d => d.pages || 1 + Math.max(0, Math.ceil((d.total_biblioteca - 30) / 10));
 function initStatic(d){
   data = d; ads = d.ads || [];
   const niche = titulo(d);
@@ -439,6 +445,7 @@ function initStatic(d){
   $('#foot-l').textContent = `${d.query} · ${d.total_biblioteca} anuncios ${ESTADOS[d.estado || 'ACTIVE']} en la biblioteca de Meta${d.unicos ? ` · ${d.unicos} distintos` : ''} · ${pais(d.country)}`;
   $('#top-max').textContent = d.max_por_anunciante ? ` · máx. ${d.max_por_anunciante} por anunciante` : '';
   $('#foot-l2').textContent = $('#foot-l').textContent;
+  const n = paginas(d) + (d.modo === 'cuenta' && !d.page_id); $('#recargar').textContent = `↻ Recargar · ${n} ${n === 1 ? 'crédito' : 'créditos'}`;
   $('#todos').parentElement.style.display = d.modo !== 'nicho' ? 'none' : '';
   const cols = $('#cols'); cols.innerHTML = '';
   for (const k of ['gancho','formato','oferta']){
@@ -453,7 +460,7 @@ function initStatic(d){
   resetView();
 }
 function resetView(){
-  clearInterval(timer); rendered = 0; filter = null; fEstado = fTiempo = ''; $('#filter-tag').textContent = '';
+  clearInterval(timer); rendered = 0; filter = null; fEstado = fTiempo = fTipo = ''; recientes = false; $('#filter-tag').textContent = '';
   $('#grid').innerHTML = ''; $('#top').innerHTML = ''; $('#claude').innerHTML = '';
   $$('.pat').forEach(e => e.classList.remove('sel'));
   recount();
@@ -463,27 +470,34 @@ const plural = (n, palabra) => `${n} ${palabra}${n === 1 ? '' : 's'}`;
 const activo = ad => ad.activo !== false;
 const dias = ad => { const d = ((activo(ad) || !ad.fin ? data.fetched_at * 1000 : Date.parse(ad.fin)) - Date.parse(ad.inicio)) / 864e5; return isNaN(d) ? 0 : Math.max(0, Math.round(d)); };
 const duracion = ad => activo(ad) ? `activo ${plural(dias(ad), 'día')}` : `inactivo · duró ${plural(dias(ad), 'día')}`;
-const TIEMPOS = [['', 'Tiempo activo: todos'], ['nuevo', 'Recientes primero'], ['30', '+1 mes activos'], ['90', '+3 meses activos'], ['180', '+6 meses activos']];
+const TIEMPOS = [['', 'Tiempo activo: todos'], ['30', '+1 mes activos'], ['90', '+3 meses activos'], ['180', '+6 meses activos']];
 const pasaEstado = (ad, v) => !v || activo(ad) === (v === 'si');
 const pasaTiempo = (ad, v) => !+v || dias(ad) >= +v;
-const pasa = ad => (!filter || ad.labels[filter.k] === filter.l) && pasaEstado(ad, fEstado) && pasaTiempo(ad, fTiempo);
+// Las búsquedas más antiguas no guardaron el enlace del video: ahí decide el formato de Meta.
+const tipo = ad => ad.video || ad.formato_meta === 'VIDEO' ? 'video' : ad.thumb ? 'imagen' : '';
+const pasaTipo = (ad, v) => !v || tipo(ad) === v;
+const pasa = ad => (!filter || ad.labels[filter.k] === filter.l) && pasaEstado(ad, fEstado) && pasaTiempo(ad, fTiempo) && pasaTipo(ad, fTipo);
 const delNicho = ad => document.body.classList.contains('todos') || relevant(ad);
 const visible = ad => delNicho(ad) && pasa(ad);
 function pintarFiltros(){
   const v = ads.slice(0, rendered).filter(delNicho), n = f => v.filter(f).length;
-  $('#f-estado').innerHTML = [['', 'Activos e inactivos'], ['si', 'Activos'], ['no', 'Inactivos']].map(([k, t]) => `<option value="${k}">${t} (${n(a => pasaEstado(a, k))})</option>`).join('');
-  $('#f-tiempo').innerHTML = TIEMPOS.map(([k, t]) => `<option value="${k}">${t}${+k ? ` (${n(a => pasaEstado(a, fEstado) && pasaTiempo(a, k))})` : ''}</option>`).join('');
-  $('#f-estado').value = fEstado; $('#f-tiempo').value = fTiempo;
+  $('#f-estado').innerHTML = [['', 'Activos e inactivos'], ['si', 'Activos'], ['no', 'Inactivos']].map(([k, t]) => `<option value="${k}">${t} (${n(a => pasaEstado(a, k) && pasaTipo(a, fTipo))})</option>`).join('');
+  $('#f-tiempo').innerHTML = TIEMPOS.map(([k, t]) => `<option value="${k}">${t}${+k ? ` (${n(a => pasaEstado(a, fEstado) && pasaTiempo(a, k) && pasaTipo(a, fTipo))})` : ''}</option>`).join('');
+  $('#f-tipo').innerHTML = [['', 'Tipo: todos'], ['imagen', 'Imágenes'], ['video', 'Videos']].map(([k, t]) => `<option value="${k}">${t}${k && ` (${n(a => pasaEstado(a, fEstado) && pasaTiempo(a, fTiempo) && pasaTipo(a, k))})`}</option>`).join('');
+  $('#f-estado').value = fEstado; $('#f-tiempo').value = fTiempo; $('#f-tipo').value = fTipo;
+  $('#f-recientes').classList.toggle('ghost', !recientes); $('#f-recientes').setAttribute('aria-pressed', recientes);
 }
 $('#f-estado').onchange = e => { fEstado = e.target.value; recount(); $('#grid').scrollTop = 0; };
 $('#f-tiempo').onchange = e => { fTiempo = e.target.value; recount(); $('#grid').scrollTop = 0; };
+$('#f-recientes').onclick = () => { recientes = !recientes; recount(); $('#grid').scrollTop = 0; };
+$('#f-tipo').onchange = e => { fTipo = e.target.value; recount(); $('#grid').scrollTop = 0; };
 function recount(){
   counts = Object.fromEntries(Object.keys(data.labels || {}).map(k => [k, {}]));
   let n = 0, irr = 0;
   for (let i = 0; i < rendered; i++){ const ad = ads[i]; if (!relevant(ad)) irr++; if (!visible(ad)) continue; n++; for (const k in counts){ const l = ad.labels[k]; counts[k][l] = (counts[k][l] || 0) + 1; } }
   for (const k of ['gancho','formato','oferta']){ const max = Math.max(...Object.values(counts[k]), 1); for (const el of $$(`.pat[data-k="${k}"]`)){ const c = counts[k][el.dataset.l] || 0; el.querySelector('.n').textContent = c; el.querySelector('.bar i').style.width = (100 * c / max) + '%'; } }
   $('#grid-range').textContent = plural(n, 'anuncio'); $('#b-n').textContent = n; $('#k-n').textContent = rendered; $('#n-irr').textContent = irr;
-  $$('.tile').forEach(t => { const ad = ads[+t.dataset.i]; t.classList.toggle('irr', !relevant(ad)); t.style.display = pasa(ad) ? '' : 'none'; t.style.order = !fTiempo ? 0 : fTiempo === 'nuevo' ? Math.round(Date.parse(ad.inicio) / -6e4) || 0 : -dias(ad); });
+  $$('.tile').forEach(t => { const ad = ads[+t.dataset.i]; t.classList.toggle('irr', !relevant(ad)); t.style.display = pasa(ad) ? '' : 'none'; t.style.order = recientes ? Math.round(Date.parse(ad.inicio) / -6e4) || 0 : fTiempo ? -dias(ad) : 0; });
   pintarFiltros();
 }
 function renderUpTo(n, animate){
@@ -536,17 +550,17 @@ async function api(url, opts){
 }
 
 /* ---------- modal ---------- */
-let currentAd = null;
+let currentAd = null, top10 = [];
 function ponerImagen(ad){ const m = $('#media'); m.innerHTML = ''; m.appendChild(thumbEl(ad, 'creative-inner', true)); }
 function ponerVideo(ad, src){
   const v = Object.assign(document.createElement('video'), {src, controls:true, autoplay:true, playsInline:true, poster: ad.thumb || ''});
-  v.onerror = () => { if (currentAd !== ad || !v.isConnected) return; ponerImagen(ad); $('#m-msg').textContent = 'el enlace del video caducó: si ya lo descargaste, pulsa Descargar para verlo; si no, repite la búsqueda'; };
+  v.onerror = () => { if (currentAd !== ad || !v.isConnected) return; ponerImagen(ad); $('#m-msg').textContent = 'el enlace del video caducó: pulsa Recargar para verlo; si ya lo descargaste, pulsa Descargar y no gastas créditos'; };
   $('#media').replaceChildren(v);
 }
 function openModal(ad){
   currentAd = ad; $('#modal').classList.add('on');
   if (ad.video) ponerVideo(ad, ad.video); else ponerImagen(ad);
-  $('#m-adv').textContent = `${ad.anunciante || ''} · ${ad.formato_meta || ''} · desde ${(ad.inicio || '').slice(0,10)} · ${duracion(ad)} · ${plural(ad.variantes, 'variante')}`;
+  $('#m-adv').textContent = `${ad.anunciante || ''} · ${ad.formato_meta || ''} · desde ${(ad.inicio || '').slice(0,10)} · ${duracion(ad)} · ${plural(ad.variantes, 'variante')}${ad.no_salio ? ' · no salió en la última recarga' : ''}`;
   $('#m-title').textContent = ad.titulo || '';
   $('#m-txt').textContent = ad.texto || '';
   const tags = Object.keys(LABEL_NAMES).map(k => `<span class="tag">${k} <b>${p(ad.labels[k])}</b> ${Math.round(ad.conf[k]*100)}%</span>`);
@@ -555,7 +569,7 @@ function openModal(ad){
   if (ad.copias?.length) tags.push(`<span class="tag">repetidos ${ad.copias.map((c, i) => `<a href="${esc(c.url || '#')}" target="_blank" style="color:var(--acc-txt)">${i + 1}</a>`).join(' ')}</span>`);
   $('#m-tags').innerHTML = tags.join('');
   $('#m-open').href = ad.url || '#'; $('#m-msg').textContent = ''; $('#m-abrir').hidden = true;
-  $('#m-down').disabled = !ad.video && !ad.thumb; $('#m-trans').disabled = !ad.video;
+  $('#m-recargar').disabled = false; $('#m-down').disabled = !ad.video && !ad.thumb; $('#m-trans').disabled = !ad.video;
   pintarCta(ad); pintarTranscripcion(ad);
 }
 const CTA = {SEE_DETAILS:'Ver detalles', SIGN_UP:'Registrarte', SHOP_NOW:'Comprar', LEARN_MORE:'Más información', DOWNLOAD:'Descargar', WHATSAPP_MESSAGE:'Enviar WhatsApp', APPLY_NOW:'Solicitar', WATCH_MORE:'Ver más', INSTALL_MOBILE_APP:'Instalar app', MESSAGE_PAGE:'Enviar mensaje', BOOK_TRAVEL:'Reservar'};
@@ -582,7 +596,30 @@ function pintarTranscripcion(ad, idioma){
 }
 function closeModal(){ $('#modal').classList.remove('on'); const v = $('#media video'); if (v) v.pause(); }
 $('#mx').onclick = closeModal; $('#modal').onclick = e => { if (e.target === $('#modal')) closeModal(); };
+// ← y → pasan de ficha en el orden que se ve: el top 10 si está en pantalla; si no, la biblioteca con sus filtros.
+function pasarFicha(paso){
+  const lista = $('#s2').classList.contains('on') ? top10 : $$('.tile').filter(t => t.offsetParent).sort((a, b) => a.style.order - b.style.order).map(t => ads[+t.dataset.i]);
+  const ad = lista[Math.max(0, lista.indexOf(currentAd) + paso)];
+  if (ad && ad !== currentAd) openModal(ad);
+}
+// En captura y sin la acción normal: si no, con el video enfocado la flecha también lo adelantaría.
+addEventListener('keydown', e => {
+  const paso = {ArrowLeft:-1, ArrowRight:1}[e.key];
+  if (!paso || e.altKey || e.ctrlKey || e.metaKey || !$('#modal').classList.contains('on')) return;
+  e.preventDefault(); pasarFicha(paso);
+}, true);
 // La respuesta puede llegar con otra ficha abierta: se guarda en su anuncio y solo se pinta si sigue a la vista.
+$('#m-recargar').onclick = async () => {
+  const ad = currentAd;
+  $('#m-msg').textContent = 'pidiendo el enlace nuevo a Meta…'; $('#m-recargar').disabled = true; $('#m-abrir').hidden = true;
+  const r = await api('/api/recargar/' + ad.id, {method:'POST'});
+  if (!r.error) Object.assign(ad, r);
+  if (currentAd !== ad) return;
+  $('#m-recargar').disabled = false;
+  $('#m-msg').textContent = r.error || (ad.video && !r.video ? 'Meta ya no da el video de este anuncio' : 'recargado');
+  if (r.video) ponerVideo(ad, r.video);
+  $('#m-trans').disabled = !ad.video;
+};
 $('#m-down').onclick = async () => {
   const ad = currentAd;
   $('#m-msg').textContent = 'descargando…'; $('#m-down').disabled = true; $('#m-abrir').hidden = true;
@@ -641,6 +678,13 @@ $('#country3').value = $('#status3').value = 'ALL';
 $('#go3').onclick = () => buscar({modo:'url', query: $('#qu').value.trim(), url: $('#qu').value.trim(), country: $('#country3').value, status: $('#status3').value, pages: +$('#pages3').value});
 $('#qu').onkeydown = e => { if (e.key === 'Enter') $('#go3').click(); };
 $('#new').onclick = () => show('s0');
+$('#recargar').onclick = async () => {
+  const body = {modo: data.modo, query: data.query, url: data.url, page_id: data.page_id, ad_id: ads[0]?.id, country: data.country, status: data.estado, pages: paginas(data), recarga: data.fetched_at};
+  $('#recargar').disabled = true; $('#msg').textContent = '';
+  const r = await api('/api/buscar', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  $('#recargar').disabled = false;
+  if (r.error) $('#msg').textContent = r.error; else seguir(body);
+};
 
 function pintarBusqueda(d, estado){
   initStatic(d); renderUpTo(ads.length, false); setKpis(1);
@@ -726,8 +770,8 @@ function elegirTop(lista){
 }
 function screen2(){
   show('s2');
-  const lista = ads.filter(a => relevant(a) && pasa(a)), top = elegirTop(lista);
-  const f = [filter && p(filter.l), {si:'activos', no:'inactivos'}[fEstado], +fTiempo && TIEMPOS.find(t => t[0] === fTiempo)[1]].filter(Boolean).join(' · ');
+  const lista = ads.filter(a => relevant(a) && pasa(a)), top = top10 = elegirTop(lista);
+  const f = [filter && p(filter.l), {si:'activos', no:'inactivos'}[fEstado], +fTiempo && TIEMPOS.find(t => t[0] === fTiempo)[1], {imagen:'imágenes', video:'videos'}[fTipo]].filter(Boolean).join(' · ');
   $('#filtro2').textContent = f && 'Filtro: ' + f;
   const tb = $('#top'); tb.innerHTML = '';
   top.forEach((a, n) => {

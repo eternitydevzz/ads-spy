@@ -1,9 +1,14 @@
 # Cambios
 
-## 1.2.0 · 2027-01-01
+## 1.2.0 · 2027-01-02
 
 - Los anuncios se guardan en tu carpeta Descargas, con el nombre del anunciante delante.
 - Botón «Cambiar carpeta» para elegir dónde se guardan, y «Abrir» para ver el archivo descargado.
+- Botón «Recargar» en la ficha: pide a Meta un enlace nuevo cuando el video ha caducado (1 crédito).
+- Botón «Recargar» en la búsqueda: la repite y la actualiza en el historial, sin perder los anuncios que ya no salgan. El botón dice cuántos créditos cuesta.
+- Filtro «Tipo»: solo imágenes o solo videos.
+- Botón «Más recientes»: ordena por fecha de inicio y se combina con los filtros. Sustituye a la opción «Recientes primero».
+- Con la ficha abierta, las flechas ← y → del teclado pasan de un anuncio a otro.
 
 ## 1.1.0 · 2026-12-28
 

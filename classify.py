@@ -276,6 +276,8 @@ def build_output(raw, unicos, all_rows, dt, n_preguntas):
         "country": raw["country"],
         "estado": raw.get("estado", "ACTIVE"),
         "fetched_at": raw["fetched_at"],
+        "page_id": raw.get("page_id"),  # con pages, para poder recargar la misma búsqueda
+        "pages": raw.get("pages"),
         "total_biblioteca": len(raw["ads"]),
         "unicos": unicos,
         "analizados": len(all_rows),

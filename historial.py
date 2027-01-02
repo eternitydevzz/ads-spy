@@ -9,7 +9,7 @@ from pathlib import Path
 import requests
 from PIL import Image
 
-from classify import slug
+from classify import elegir_top, slug
 
 DIR = Path(__file__).parent / "data" / "historial"
 MINIATURAS = DIR / "miniaturas"
@@ -52,16 +52,53 @@ def _miniatura(ad: dict) -> dict:
     return {**ad, "thumb": f"/miniaturas/{path.name}"}
 
 
-def guardar(d: dict) -> dict:
-    """Guarda la búsqueda y la devuelve con las miniaturas locales."""
+def unir(nueva: dict, vieja: dict) -> dict:
+    """La búsqueda recargada, más los anuncios de la anterior que Meta ya no ha devuelto."""
+    def ids(a):
+        return {a["id"], *(c["id"] for c in a.get("copias") or [])}
+
+    def texto(a):
+        return a["anunciante"], a.get("titulo"), a.get("texto")
+
+    salen = {i for a in nueva["ads"] for i in ids(a)}
+    grupos = {texto(a): a["grupo"] for a in nueva["ads"] if "grupo" in a}
+    libre = max(grupos.values(), default=-1) + 1  # los números de grupo son de cada búsqueda: que no se mezclen
+    quedan = [
+        {**a, "no_salio": True, **({"grupo": grupos.get(texto(a), libre + a["grupo"])} if "grupo" in a else {})}
+        for a in vieja["ads"] if not ids(a) & salen
+    ]
+    ads = [*nueva["ads"], *quedan]
+    relevantes = [a for a in ads if a.get("relevante", 1) >= 0.5]
+    return {
+        **nueva,
+        "ads": ads,
+        "total_biblioteca": nueva["total_biblioteca"] + sum(len(ids(a)) for a in quedan),
+        "unicos": nueva["unicos"] + len(quedan),
+        "analizados": len(ads),
+        "relevantes": len(relevantes),
+        "top10": [a["id"] for a in elegir_top(relevantes, nueva["max_por_anunciante"])],
+    }
+
+
+def guardar(d: dict, recarga: int | None = None) -> dict:
+    """Guarda la búsqueda y la devuelve con las miniaturas locales. Con `recarga` (la fecha de una guardada), la actualiza."""
+    vieja = next(((DIR / f"{id_}.json", v) for id_, v in _todas() if v["fetched_at"] == recarga and v["query"] == d["query"]), None) if recarga else None
+    if vieja:
+        d = unir(d, vieja[1])
     MINIATURAS.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(8) as hilos:
         d = {**d, "ads": list(hilos.map(_miniatura, d["ads"]))}
     path = DIR / f'{d["fetched_at"]}-{slug(d["query"])}.json'
+    _escribir(path, d)
+    if vieja and vieja[0] != path:
+        vieja[0].unlink()  # al final: si algo falla antes, la anterior sigue ahí
+    return d
+
+
+def _escribir(path: Path, d: dict) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
-    return d
 
 
 def _todas():
@@ -86,6 +123,17 @@ def listar() -> list[dict]:
             "thumbs": [a["thumb"] for a in top if (a.get("thumb") or "").startswith("/")][:5],
         })
     return salida
+
+
+def con_cambio(d: dict, ad_id: str, cambio: dict) -> dict:
+    return {**d, "ads": [{**a, **cambio} if a["id"] == ad_id else a for a in d["ads"]]}
+
+
+def cambiar_anuncio(ad_id: str, cambio: dict) -> None:
+    """Aplica el cambio en todas las búsquedas donde sale ese anuncio."""
+    for id_, d in _todas():
+        if any(a["id"] == ad_id for a in d["ads"]):
+            _escribir(DIR / f"{id_}.json", con_cambio(d, ad_id, cambio))
 
 
 def buscar_anuncio(ad_id: str) -> dict | None:

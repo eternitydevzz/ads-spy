@@ -33,8 +33,10 @@ con una IA que corre en tu ordenador: gancho, formato, oferta, llamada a la acci
 - 🧠 **Desmonta cada anuncio:** gancho, formato, oferta, llamada, consciencia, fuerza del gancho y si aporta prueba.
 - 🏆 **Saca el top 10** y resume qué tienen en común, con tres prompts para tus creativos.
 - 🎯 **Enseña a dónde lleva cada anuncio** con el botón «Ver CTA».
-- ⏱️ **Filtra** por activos o inactivos y por tiempo en marcha: más de 1, 3 o 6 meses.
+- ⏱️ **Filtra** por activos o inactivos, por imágenes o videos y por tiempo en marcha: más de 1, 3 o 6 meses. También los ordena por más recientes.
+- ⌨️ **Pasa de un anuncio a otro** con las flechas ← y → del teclado.
 - 🗂️ **Guarda cada búsqueda** en un historial que se vuelve a abrir sin gastar créditos.
+- 🔄 **Recarga** un anuncio o la búsqueda entera cuando sus videos caducan.
 - ⬇️ **Descarga** el video o la imagen en Descargas o en la carpeta que elijas, y puede transcribir la voz en tu ordenador.
 
 ## Cómo se ve
@@ -106,6 +108,7 @@ Solo se paga la descarga de anuncios, **1 crédito de ScrapeCreators por página
 | 40 | 420 |
 
 Buscar una cuenta por su nombre cuesta 1 crédito más. Abrir el historial no cuesta nada.
+Recargar un anuncio cuesta 1 crédito; recargar una búsqueda, lo que indica el botón.
 
 **Tiempo medido** en un Mac M2 de 8 GB: 115 anuncios analizados en 47 segundos, más la descarga y unos 30 segundos para preparar la IA.
 
@@ -136,7 +139,7 @@ data/           lo tuyo (fuera de GitHub)
 - No funciona en un Mac con Intel ni en un Windows con procesador ARM.
 - No dice cuánto gasta o vende un anuncio: Meta no publica ese dato. El tiempo activo es solo una pista.
 - La IA se equivoca a veces. Las etiquetas «prueba real» y «material gratis» salen más de la cuenta.
-- Los videos no se guardan solos y sus enlaces caducan a los pocos días: descarga los que quieras conservar.
+- Los videos no se guardan solos y sus enlaces caducan a los pocos días: descarga los que quieras conservar. «Recargar» los recupera solo si Meta aún los tiene.
 
 ## Versiones probadas
 

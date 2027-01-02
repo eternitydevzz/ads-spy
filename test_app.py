@@ -7,12 +7,14 @@ from pathlib import Path
 import requests
 
 import app
+import classify
 import fetch_ads
 
 tmp = Path(tempfile.mkdtemp())
 app.DATA, app.DESC, app.TRANS = tmp, tmp / "descargas", tmp / "transcripciones.json"
 app.AJUSTES, app.DESCARGAS = tmp / "ajustes.json", tmp / "Downloads"
 app.DESCARGAS.mkdir()
+app.OUT = classify.OUT = tmp / "results.json"
 app.historial.DIR, app.historial.MINIATURAS, app.historial.PEQUENAS = tmp / "historial", tmp / "historial" / "miniaturas", tmp / "historial" / "miniaturas" / "p"
 ANUNCIOS = [{"ad_archive_id": i, "snapshot": {"page_name": "Vilma Nuñez", "videos": [{"video_hd_url": "http://x/v"}]}} for i in ("1", "2")]
 (tmp / "ads_raw.json").write_text(json.dumps({"ads": ANUNCIOS}), encoding="utf-8")
@@ -94,7 +96,7 @@ assert cl.get("/api/cuentas?q=x", headers={"Host": "web-ajena.com"}).status_code
 assert cl.post("/api/buscar", data='{"query":"x"}', content_type="text/plain").status_code == 400
 assert not lanzadas
 assert cl.post("/api/buscar", json={"query": "ia", "country": "ALL", "status": "INACTIVE"}, headers={"Sec-Fetch-Site": "same-origin"}).status_code == 200
-assert lanzadas[0] == ("ia", "ALL", 1, None, "INACTIVE", "")
+assert lanzadas[0] == ("ia", "ALL", 1, None, "INACTIVE", "", None)
 assert cl.post("/api/buscar", json={"query": "ia"}).status_code == 409 and len(lanzadas) == 1
 assert cl.get("/api/estado").get_json()["query"] == "ia"
 
@@ -127,6 +129,65 @@ assert cl.get("/api/historial/100-ingles-online").get_json()["query"] == "Inglé
 assert cl.get("/api/historial/no-existe").status_code == 404
 (tmp / "ads_raw.json").unlink()  # el historial sirve aunque no haya búsqueda reciente
 assert cl.post("/api/descargar/9").get_json()["url"] == "/descargas/ana/9.mp4"
+
+# Recargar: el enlace nuevo llega a todas las búsquedas y la descarga lo usa; si Meta falla, no se toca nada.
+classify.OUT.write_text(json.dumps(busqueda), encoding="utf-8")
+guardado = lambda id_: [a["video"] for a in cl.get(f"/api/historial/{id_}").get_json()["ads"]]
+app.ver_anuncio = lambda i: {"snapshot": {"videos": [{"video_hd_url": "http://nuevo"}]}}
+assert cl.post("/api/recargar/8").get_json() == {"video": "http://nuevo"}
+assert guardado("200-otra") == guardado("100-ingles-online") == ["http://nuevo", "http://x/v"]
+assert json.loads(classify.OUT.read_text(encoding="utf-8"))["ads"][0]["video"] == "http://nuevo"
+(tmp / "ads_raw.json").write_text(json.dumps({"ads": [{**ANUNCIOS[0], "ad_archive_id": "8"}]}), encoding="utf-8")
+pedidas = []
+app.requests.get = lambda url, **k: pedidas.append(url) or Respuesta(False)
+assert cl.post("/api/descargar/8").get_json()["ok"] and pedidas == ["http://nuevo"]
+app.ver_anuncio = lambda i: {"snapshot": {}}
+assert cl.post("/api/recargar/8").status_code == cl.post("/api/recargar/x").status_code == 404
+
+
+def sin_servicio(i):
+    raise requests.HTTPError("el servicio respondió 402")
+
+
+app.ver_anuncio = sin_servicio
+assert cl.post("/api/recargar/8").status_code == 502 and guardado("200-otra")[0] == "http://nuevo"
+
+# Recargar una cuenta guardada sin su número: se saca de un anuncio.
+app.estado["fase"] = "inactivo"
+app.threading.Thread = lambda **k: types.SimpleNamespace(start=lambda: lanzadas.append(k["args"]))
+cuenta = {"modo": "cuenta", "query": "Ana", "ad_id": "8", "country": "ES", "status": "ALL", "pages": 3, "recarga": 200}
+assert cl.post("/api/buscar", json=cuenta).status_code == 502 and len(lanzadas) == 1
+app.ver_anuncio = lambda i: {"pageID": 77}
+assert cl.post("/api/buscar", json=cuenta).get_json()["ok"] and lanzadas[1] == ("Ana", "ES", 3, "77", "ALL", "", 200)
+app.ver_anuncio = None  # con una búsqueda en marcha no gasta el crédito
+assert cl.post("/api/buscar", json=cuenta).status_code == 409
+app.threading.Thread = hilo_real
+
+# Recargar una búsqueda la actualiza: sin repetirla en el historial, sin perder anuncios y sin tocar las demás.
+def anuncio(id_, score, grupo, texto, copias=()):
+    return {"id": id_, "anunciante": "Ana", "titulo": "", "texto": texto, "score": score, "grupo": grupo, "relevante": 1, "thumb": None, "copias": [{"id": c} for c in copias]}
+
+
+def resultado(fecha, *ads):
+    return {**busqueda, "query": "recarga", "fetched_at": fecha, "total_biblioteca": len(ads), "unicos": len(ads), "analizados": len(ads), "relevantes": len(ads),
+            "max_por_anunciante": 2, "top10": [], "ads": list(ads)}
+
+
+app.historial.guardar(resultado(500, anuncio("a", .5, 0, "uno"), anuncio("b", .9, 1, "dos"), anuncio("c", .7, 2, "tres"), anuncio("d", .6, 0, "uno")))
+app.historial.guardar(resultado(501, anuncio("a", .5, 0, "uno")))
+nueva = resultado(600, anuncio("a", .8, 0, "uno"), anuncio("e", .4, 1, "cuatro", copias=["c"]))
+classify.OUT.write_text(json.dumps(nueva), encoding="utf-8")
+app._run = lambda *a: 1
+app.trabajo("recarga", "MX", 1, None, "ACTIVE", "", 500)
+assert app.estado["fase"] == "error" and (app.historial.DIR / "500-recarga.json").exists()  # si falla, la anterior sigue
+app._run = lambda *a: 0
+app.trabajo("recarga", "MX", 1, None, "ACTIVE", "", 500)
+assert app.estado["fase"] == "listo", app.estado
+assert sorted(f.name for f in app.historial.DIR.glob("*-recarga.json")) == ["501-recarga.json", "600-recarga.json"]
+r = cl.get("/api/historial/600-recarga").get_json()
+assert [(a["id"], a["score"], a["grupo"], a.get("no_salio")) for a in r["ads"]] == [("a", .8, 0, None), ("e", .4, 1, None), ("b", .9, 3, True), ("d", .6, 0, True)]
+assert r["top10"] == ["b", "a", "e"] and r["analizados"] == r["unicos"] == 4 == r["total_biblioteca"]
+assert json.loads(classify.OUT.read_text(encoding="utf-8"))["ads"] == r["ads"]
 
 # URL: se limpia y solo casa con esa dirección o con páginas dentro de ella.
 assert fetch_ads.limpia_url(" https://www.Pagina.com/Registro/?utm=1 ") == "pagina.com/registro"

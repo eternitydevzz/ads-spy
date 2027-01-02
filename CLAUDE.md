@@ -25,7 +25,7 @@ App local (Flask + HTML sin framework) que descarga anuncios de la biblioteca de
 
 ## Reglas
 
-- **No gastes créditos sin permiso.** Cada página cuesta 1, y buscar una cuenta por nombre, otro.
+- **No gastes créditos sin permiso.** Cada página cuesta 1; buscar una cuenta por nombre o recargar un anuncio, otro.
 - **Pide permiso antes de descargar el modelo de Whisper** (casi 490 MB).
 - **Un solo código para Mac y Windows:** `encoding="utf-8"` al leer o escribir texto, y nada que exista en un solo sistema sin su alternativa. Whisper es el único caso: `transcribir()` de `app.py`.
 - **No subas** `data/`, `web/results.json` ni claves.
